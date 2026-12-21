@@ -737,6 +737,13 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+#if _CCCL_HAS_FLOAT128()
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 scalbn(__float128 __x, int __y) noexcept
+{
+  return ::cuda::std::ldexp(__x, __y);
+}
+#endif // _CCCL_HAS_FLOAT128()
+
 #if _LIBCUDACXX_HAS_NVFP16()
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)

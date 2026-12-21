@@ -583,6 +583,7 @@ TEST_HOST_DEVICE_FUNC void test(const float val)
 #if _CCCL_HAS_FLOAT128()
   test_frexp<__float128>(val);
   test_ldexp<__float128>(val);
+  test_scalbn<__float128>(val);
 #endif // _CCCL_HAS_FLOAT128()
 
   test<unsigned short>(static_cast<unsigned short>(val));
