@@ -15,6 +15,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 double X0(int i)
@@ -57,7 +61,7 @@ int main()
 
   for (size_t i = 0; i < N; i++)
   {
-    assert(fabs(Y[i] - (Y0(i) + alpha * X0(i))) < 0.0001);
+    assert(fabs(Y[i] - (Y0(i) + (alpha * X0(i)))) < 0.0001);
     assert(fabs(X[i] - X0(i)) < 0.0001);
   }
 }

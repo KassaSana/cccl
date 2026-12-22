@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -193,8 +193,9 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_high_dadd(__fpbits64
   // Correct exponent
   __exp_c = __exp_c - __nzeros;
 
-  // Shift first significant bit to implicit-bit position
-  __man_c_32x2 = ::cuda::__shl_64(__man_c_32x2, __nzeros);
+  // Shift first significant bit to implicit-bit position. The count is 64 for a zero
+  // mantissa, which no shift changes, so it is reduced to the width of the mantissa.
+  __man_c_32x2 = ::cuda::__shl_64(__man_c_32x2, __nzeros & 63);
 
   // Shift mantissa to the right
   if constexpr (_Acc != fpemu_accuracy::high)
@@ -869,7 +870,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_dadd(__fpbits64 __x,
 // ============================================================================
 // Builtin declarations/implementations for addition operations
 // ============================================================================
-#if defined(_CCCL_FPEMU_INLINE)
+#ifdef _CCCL_FPEMU_INLINE
 _CCCL_FPEMU_BUILTIN_DECL __fpbits64 __fp64emu_dadd_rn(__fpbits64 __x, __fpbits64 __y) noexcept
 {
   return ::cuda::__internal_fp64emu_dadd<__fpemu_rounding::rn, fpemu_accuracy::high>(__x, __y);

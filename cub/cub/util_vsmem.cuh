@@ -8,9 +8,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,6 +20,7 @@
 
 #include <cub/detail/null_type.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_policy_wrapper_t.cuh>
 
 #include <cuda/__memory/discard_memory.h>
@@ -77,7 +78,7 @@ public:
    * passed to the agent, specialized for the case when we can use native shared memory as temporary
    * storage.
    */
-  static _CCCL_DEVICE _CCCL_FORCEINLINE typename AgentT::TempStorage&
+  _CCCL_DEVICE_API static _CCCL_FORCEINLINE typename AgentT::TempStorage&
   get_temp_storage(typename AgentT::TempStorage& static_temp_storage, vsmem_t&)
   {
     return static_temp_storage;
@@ -88,7 +89,7 @@ public:
    * passed to the agent, specialized for the case when we can use native shared memory as temporary
    * storage and taking a linear block id.
    */
-  static _CCCL_DEVICE _CCCL_FORCEINLINE typename AgentT::TempStorage&
+  _CCCL_DEVICE_API static _CCCL_FORCEINLINE typename AgentT::TempStorage&
   get_temp_storage(typename AgentT::TempStorage& static_temp_storage, vsmem_t&, ::cuda::std::size_t)
   {
     return static_temp_storage;
@@ -99,7 +100,7 @@ public:
    * passed to the agent, specialized for the case when we have to use global memory-backed
    * virtual shared memory as temporary storage.
    */
-  static _CCCL_DEVICE _CCCL_FORCEINLINE typename AgentT::TempStorage&
+  _CCCL_DEVICE_API static _CCCL_FORCEINLINE typename AgentT::TempStorage&
   get_temp_storage(cub::NullType& static_temp_storage, vsmem_t& vsmem)
   {
     return *reinterpret_cast<typename AgentT::TempStorage*>(
@@ -111,7 +112,7 @@ public:
    * passed to the agent, specialized for the case when we have to use global memory-backed
    * virtual shared memory as temporary storage and taking a linear block id.
    */
-  static _CCCL_DEVICE _CCCL_FORCEINLINE typename AgentT::TempStorage&
+  _CCCL_DEVICE_API static _CCCL_FORCEINLINE typename AgentT::TempStorage&
   get_temp_storage(cub::NullType& static_temp_storage, vsmem_t& vsmem, ::cuda::std::size_t linear_block_id)
   {
     return *reinterpret_cast<typename AgentT::TempStorage*>(
@@ -126,7 +127,7 @@ public:
    * supposed to be reused after this function call.
    */
   template <bool NeedsVsmem = needs_vsmem, ::cuda::std::enable_if_t<!NeedsVsmem, int> = 0>
-  static _CCCL_DEVICE _CCCL_FORCEINLINE bool discard_temp_storage(typename AgentT::TempStorage& temp_storage)
+  _CCCL_DEVICE_API static _CCCL_FORCEINLINE bool discard_temp_storage(typename AgentT::TempStorage& temp_storage)
   {
     return false;
   }
@@ -139,7 +140,7 @@ public:
    * supposed to be reused after this function call.
    */
   template <bool NeedsVsmem = needs_vsmem, ::cuda::std::enable_if_t<NeedsVsmem, int> = 0>
-  static _CCCL_DEVICE _CCCL_FORCEINLINE bool discard_temp_storage(typename AgentT::TempStorage& temp_storage)
+  _CCCL_DEVICE_API static _CCCL_FORCEINLINE bool discard_temp_storage(typename AgentT::TempStorage& temp_storage)
   {
     // Ensure all threads finished using temporary storage
     __syncthreads();
@@ -160,7 +161,7 @@ public:
 };
 
 template <class DefaultAgentT, class FallbackAgentT>
-_CCCL_HOST_DEVICE constexpr bool use_fallback_agent()
+_CCCL_HOST_DEVICE_API constexpr bool use_fallback_agent()
 {
   return (sizeof(typename DefaultAgentT::TempStorage) > max_smem_per_block)
       && (sizeof(typename FallbackAgentT::TempStorage) <= max_smem_per_block);
@@ -186,7 +187,7 @@ template <typename DefaultAgentPolicyT,
           typename DefaultAgentT,
           typename FallbackAgentPolicyT = DefaultAgentPolicyT,
           typename FallbackAgentT       = DefaultAgentT,
-          bool UseFallbackPolicy        = use_fallback_agent<DefaultAgentT, FallbackAgentT>()>
+          bool UseFallbackPolicy        = _CUB::detail::use_fallback_agent<DefaultAgentT, FallbackAgentT>()>
 struct vsmem_helper_with_fallback_impl : public vsmem_helper_impl<DefaultAgentT>
 {
   using agent_t        = DefaultAgentT;

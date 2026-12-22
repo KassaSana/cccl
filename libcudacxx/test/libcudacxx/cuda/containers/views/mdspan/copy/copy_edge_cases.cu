@@ -11,10 +11,12 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/climits>
 #include <cuda/std/linalg>
-#include <cuda/std/type_traits>
 
+#include <cstddef>
 #include <stdexcept>
 
 #include "copy_common.cuh"
@@ -183,7 +185,7 @@ TEST_CASE("copy d2d large element 64 bytes", "[copy][d2d][large_element]")
   {
     for (int j = 0; j < 64; ++j)
     {
-      data[i].data[j] = static_cast<char>((i * 64 + j) % 128);
+      data[i].data[j] = static_cast<char>(((i * 64) + j) % 128);
     }
   }
   test_copy<layout_right>(data, N);
@@ -218,7 +220,7 @@ TEST_CASE("copy d2d large element 128 bytes 2D contiguous", "[copy][d2d][large_e
   {
     for (int j = 0; j < 128; ++j)
     {
-      data[i].data[j] = static_cast<char>((i * 128 + j) % 128);
+      data[i].data[j] = static_cast<char>(((i * 128) + j) % 128);
     }
   }
   test_copy<layout_right>(data, M, N);
@@ -248,7 +250,7 @@ TEST_CASE("copy d2d contiguous kernel remainder", "[copy][d2d][contiguous][remai
   {
     for (int j = 0; j < 128; ++j)
     {
-      h_src[i].data[j] = static_cast<char>((i * 128 + j) % 128);
+      h_src[i].data[j] = static_cast<char>(((i * 128) + j) % 128);
     }
   }
 
@@ -258,7 +260,7 @@ TEST_CASE("copy d2d contiguous kernel remainder", "[copy][d2d][contiguous][remai
   {
     for (int j = 0; j < N; ++j)
     {
-      h_expected[static_cast<std::size_t>(i) * Ld + j] = h_src[static_cast<std::size_t>(i) * Ld + j];
+      h_expected[(static_cast<std::size_t>(i) * Ld) + j] = h_src[(static_cast<std::size_t>(i) * Ld) + j];
     }
   }
 
@@ -548,5 +550,5 @@ TEST_CASE("copy d2d contiguous kernel outer size > max grid y", "[copy][d2d][con
 
   REQUIRE(d_dst[0] == static_cast<char>(0x42));
   REQUIRE(d_dst[size_t{M - 1} * N] == static_cast<char>(0x42));
-  REQUIRE(d_dst[size_t{M} * N - 1] == static_cast<char>(0x42));
+  REQUIRE(d_dst[(size_t{M} * N) - 1] == static_cast<char>(0x42));
 }

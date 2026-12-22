@@ -16,6 +16,7 @@
 #define CUB_STDERR
 
 #include <cub/device/device_scan.cuh>
+#include <cub/util_debug.cuh>
 
 #include <cuda/buffer>
 #include <cuda/devices>
@@ -24,6 +25,7 @@
 #include <cuda/stream>
 
 #include <cstdio>
+#include <cstdlib>
 
 #include "../../test/test_util.h"
 
@@ -60,7 +62,7 @@ void Initialize(int* h_in, int num_items)
 /**
  * Solve exclusive-scan problem
  */
-int Solve(int* h_in, int* h_reference, int num_items)
+int Solve(const int* h_in, int* h_reference, int num_items)
 {
   int inclusive = 0;
   int aggregate = 0;

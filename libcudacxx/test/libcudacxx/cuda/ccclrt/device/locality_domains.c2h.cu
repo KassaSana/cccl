@@ -19,6 +19,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <cuda.h>
 #include <testing.cuh>
 
 // Green contexts require CTK 12.5, so locality domains are only available from that version on.
@@ -89,7 +90,6 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
     for (auto dev : cuda::devices)
     {
       auto domains = dev.__locality_domains();
-      REQUIRE(domains.size() >= 1);
       REQUIRE(!domains.empty());
       REQUIRE(domains.data() != nullptr);
     }

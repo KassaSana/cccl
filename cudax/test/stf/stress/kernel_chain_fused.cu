@@ -10,13 +10,16 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <chrono>
+#include <cstddef>
+#include <cstdio>
 #include <string>
 
 using namespace cuda::experimental::stf;
 
 __global__ void swap(slice<double> dst, const slice<double> src)
 {
-  const size_t tid      = threadIdx.x + blockIdx.x * blockDim.x;
+  const size_t tid      = threadIdx.x + (blockIdx.x * blockDim.x);
   const size_t nthreads = blockDim.x * gridDim.x;
   const size_t n        = dst.size();
 
@@ -61,7 +64,7 @@ int main(int argc, char** argv)
   start = std::chrono::steady_clock::now();
   for (size_t iter = 0; iter < iter_cnt; iter++)
   {
-    ctx.task(lY.rw(), lY.rw())->*[&](cudaStream_t s, auto dX, auto dY) {
+    ctx.task(lX.rw(), lY.rw())->*[&](cudaStream_t s, auto dX, auto dY) {
       ::swap<<<4, 16, 0, s>>>(dY, dX);
       ::swap<<<4, 16, 0, s>>>(dX, dY);
     };

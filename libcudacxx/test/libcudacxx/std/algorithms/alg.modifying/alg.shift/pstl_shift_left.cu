@@ -15,7 +15,6 @@
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
-#include <cuda/cmath>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
 #include <cuda/std/execution>
@@ -25,7 +24,6 @@
 #include <utility.cuh>
 
 #include "test_iterators.h"
-#include "test_macros.h"
 #include "test_pstl.h"
 
 inline constexpr int size = 1000;
@@ -73,7 +71,7 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
     CHECK(res == random_access_iterator{raw_pointer + size - num_shifted_small});
   }
 
-  const int num_shifted_large = size / 2 + 10;
+  const int num_shifted_large = (size / 2) + 10;
   const auto expected_large   = cuda::transform_iterator{cuda::counting_iterator{num_shifted_large}, cast_to<T>{}};
   thrust::sequence(input.begin(), input.end(), 0);
   { // Large shift

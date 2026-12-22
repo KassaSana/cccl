@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -16,6 +16,7 @@
 
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/unit_word.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__type_traits/is_floating_point.h>
 #include <cuda/std/__cstring/memcpy.h> // IWYU pragma: keep
@@ -67,32 +68,33 @@ struct BaseTraits<UNSIGNED_INTEGER, true, UnsignedBitsT, T>
   static constexpr UnsignedBits LOWEST_KEY = UnsignedBits(0);
   static constexpr UnsignedBits MAX_KEY    = UnsignedBits(-1);
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
   {
     return key;
   }
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
   {
     return key;
   }
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T Max()
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
+  Max()
   {
     UnsignedBits retval_bits = MAX_KEY;
     T retval;
-    memcpy(&retval, &retval_bits, sizeof(T));
+    ::memcpy(&retval, &retval_bits, sizeof(T));
     return retval;
   }
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
   Lowest()
   {
     UnsignedBits retval_bits = LOWEST_KEY;
     T retval;
-    memcpy(&retval, &retval_bits, sizeof(T));
+    ::memcpy(&retval, &retval_bits, sizeof(T));
     return retval;
   }
 
@@ -116,25 +118,26 @@ struct BaseTraits<SIGNED_INTEGER, true, UnsignedBitsT, T>
   static constexpr UnsignedBits LOWEST_KEY = HIGH_BIT;
   static constexpr UnsignedBits MAX_KEY    = UnsignedBits(-1) ^ HIGH_BIT;
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
   {
     return key ^ HIGH_BIT;
   };
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
   {
     return key ^ HIGH_BIT;
   };
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T Max()
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
+  Max()
   {
     UnsignedBits retval = MAX_KEY;
     return reinterpret_cast<T&>(retval);
   }
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
   Lowest()
   {
     UnsignedBits retval = LOWEST_KEY;
@@ -168,26 +171,27 @@ struct BaseTraits<FLOATING_POINT, true, UnsignedBitsT, T>
   static constexpr UnsignedBits LOWEST_KEY = UnsignedBits(-1);
   static constexpr UnsignedBits MAX_KEY    = UnsignedBits(-1) ^ HIGH_BIT;
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
   {
     const UnsignedBits mask = (key & HIGH_BIT) ? UnsignedBits(-1) : HIGH_BIT;
     return key ^ mask;
   };
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
   {
     const UnsignedBits mask = (key & HIGH_BIT) ? HIGH_BIT : UnsignedBits(-1);
     return key ^ mask;
   };
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T Max()
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
+  Max()
   {
-    return ::cuda::std::numeric_limits<T>::max();
+    return (::cuda::std::numeric_limits<T>::max)();
   }
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
   Lowest()
   {
     return ::cuda::std::numeric_limits<T>::lowest();
@@ -240,24 +244,25 @@ struct NumericTraits<__uint128_t>
   static constexpr UnsignedBits LOWEST_KEY = UnsignedBits(0);
   static constexpr UnsignedBits MAX_KEY    = UnsignedBits(-1);
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
   {
     return key;
   }
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
   {
     return key;
   }
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T Max()
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
+  Max()
   {
     return MAX_KEY;
   }
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
   Lowest()
   {
     return LOWEST_KEY;
@@ -279,25 +284,26 @@ struct NumericTraits<__int128_t>
   static constexpr UnsignedBits LOWEST_KEY = HIGH_BIT;
   static constexpr UnsignedBits MAX_KEY    = UnsignedBits(-1) ^ HIGH_BIT;
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleIn(UnsignedBits key)
   {
     return key ^ HIGH_BIT;
   };
 
-  static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
+  _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE UnsignedBits TwiddleOut(UnsignedBits key)
   {
     return key ^ HIGH_BIT;
   };
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T Max()
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::max()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
+  Max()
   {
     UnsignedBits retval = MAX_KEY;
     return reinterpret_cast<T&>(retval);
   }
 
   //! deprecated [Since 3.0]
-  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") static _CCCL_HOST_DEVICE _CCCL_FORCEINLINE T
+  CCCL_DEPRECATED_BECAUSE("Use cuda::std::numeric_limits<T>::lowest()") _CCCL_HOST_DEVICE_API static _CCCL_FORCEINLINE T
   Lowest()
   {
     UnsignedBits retval = LOWEST_KEY;

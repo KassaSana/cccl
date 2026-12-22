@@ -17,15 +17,18 @@
 #define CUB_STDERR
 
 #include <cub/device/device_select.cuh>
+#include <cub/util_debug.cuh>
 
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_pool>
+#include <cuda/std/algorithm>
 #include <cuda/std/cstddef>
 #include <cuda/std/limits>
 #include <cuda/stream>
 
 #include <cstdio>
+#include <cstdlib>
 
 #include "../../test/test_util.h"
 
@@ -81,7 +84,7 @@ void Initialize(int* h_in, int num_items, int max_segment)
 /**
  * Solve unique problem
  */
-int Solve(int* h_in, int* h_reference, int num_items)
+int Solve(const int* h_in, int* h_reference, int num_items)
 {
   int num_selected = 0;
   if (num_items > 0)

@@ -1,22 +1,32 @@
-// SPDX-FileCopyrightText: Copyright (c) 2011-2022, NVIDIA CORPORATION. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2011-2026, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/block/block_load.cuh>
+#include <cub/detail/it_traits.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
-#include <cub/util_allocator.cuh>
+#include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
+
+#include <thrust/copy.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/iterator>
 #include <cuda/std/span>
+#include <cuda/std/type_traits>
+
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 template <typename T, int ItemsPerThread, int ThreadsInBlock, cub::BlockLoadAlgorithm LoadAlgorithm>
 static __device__ int get_output_idx(int item, bool full_tile)
 {
   if constexpr (LoadAlgorithm == cub::BlockLoadAlgorithm::BLOCK_LOAD_STRIPED)
   {
-    return static_cast<int>(threadIdx.x) + ThreadsInBlock * item;
+    return static_cast<int>(threadIdx.x) + (ThreadsInBlock * item);
   }
   else if constexpr (LoadAlgorithm == cub::BlockLoadAlgorithm::BLOCK_LOAD_STRIPED_VECTORIZED)
   {
@@ -27,11 +37,11 @@ static __device__ int get_output_idx(int item, bool full_tile)
     const int items_per_vector = full_tile ? vec_size : 1;
     const int vector           = item / items_per_vector;
     const int element          = item % items_per_vector;
-    return (static_cast<int>(threadIdx.x) + ThreadsInBlock * vector) * items_per_vector + element;
+    return ((static_cast<int>(threadIdx.x) + (ThreadsInBlock * vector)) * items_per_vector) + element;
   }
   else
   {
-    return static_cast<int>(threadIdx.x) * ItemsPerThread + item;
+    return (static_cast<int>(threadIdx.x) * ItemsPerThread) + item;
   }
 }
 
@@ -227,7 +237,7 @@ CUB_TEST("Block load works with caching iterators", "[load][block]", CUB_SMALL, 
 
   c2h::device_vector<type> d_input(GENERATE_COPY(take(10, random(0, tile_size))));
   c2h::gen(C2H_SEED(10), d_input);
-  const cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, type> in(
+  const cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, type> in(
     thrust::raw_pointer_cast(d_input.data()));
   test_block_load<items_per_thread, threads_in_block, load_algorithm>(d_input, in);
 }
@@ -246,12 +256,13 @@ CUB_TEST("Block load works with fancy iterators", "[load][block]", CUB_SMALL, it
 }
 
 #if IPT == 1
-CUB_TEST("Vectorized block load with const, non-const and cache modified inputs and different alignment cases",
-         "[load][block]",
-         CUB_SMALL,
-         c2h::type_list<const int*, int*, cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_LDG, int>>,
-         vectorized_load_algorithm,
-         c2h::enum_type_list<int, 4, 8>)
+CUB_TEST(
+  "Vectorized block load with const, non-const and cache modified inputs and different alignment cases",
+  "[load][block]",
+  CUB_SMALL,
+  c2h::type_list<const int*, int*, cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_LDG, int>>,
+  vectorized_load_algorithm,
+  c2h::enum_type_list<int, 4, 8>)
 {
   using type           = int;
   using input_ptr_type = c2h::get<0, TestType>;
@@ -313,10 +324,104 @@ CUB_TEST("Vectorized block load converts from iterators of a different value typ
   test_vectorized_full_tile_load<long long, load_algorithm>(d_input, ptr);
   test_vectorized_full_tile_load<long long, load_algorithm>(d_input, cuda::std::span<int>(ptr, d_input.size()).begin());
   test_vectorized_full_tile_load<long long, load_algorithm>(
-    d_input, cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, int>(ptr));
+    d_input, cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, int>(ptr));
   test_vectorized_full_tile_load<int, load_algorithm>(
     d_input, cuda::std::span<volatile int>(ptr, d_input.size()).begin());
   test_vectorized_full_tile_load<int, load_algorithm>(d_input, static_cast<volatile int*>(ptr));
+}
+
+template <int VecSize, int ItemsPerThread, typename T, typename InputIteratorT>
+__global__ void load_direct_blocked_vectorized_kernel(InputIteratorT input, T* output)
+{
+  T data[ItemsPerThread];
+  cub::LoadDirectBlockedVectorized<cub::CacheLoadModifier::LOAD_DEFAULT, VecSize>(
+    static_cast<int>(threadIdx.x), input, data);
+  for (int i = 0; i < ItemsPerThread; i++)
+  {
+    output[(threadIdx.x * ItemsPerThread) + i] = data[i];
+  }
+}
+
+template <int VecSize, int ItemsPerThread, int ThreadsInBlock, typename T, typename InputIteratorT>
+void test_load_direct_blocked_vectorized(const c2h::device_vector<T>& d_expected, InputIteratorT input)
+{
+  REQUIRE(d_expected.size() == ItemsPerThread * ThreadsInBlock);
+
+  c2h::device_vector<T> d_output(d_expected.size(), thrust::no_init);
+  load_direct_blocked_vectorized_kernel<VecSize, ItemsPerThread>
+    <<<1, ThreadsInBlock>>>(input, thrust::raw_pointer_cast(d_output.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(d_expected == d_output);
+}
+
+template <int ItemsPerThread, typename T>
+__global__ void load_direct_blocked_vectorized_type_first_kernel(T* input, T* output)
+{
+  T data[ItemsPerThread];
+  cub::LoadDirectBlockedVectorized<T, ItemsPerThread>(static_cast<int>(threadIdx.x), input, data);
+  for (int i = 0; i < ItemsPerThread; i++)
+  {
+    output[(threadIdx.x * ItemsPerThread) + i] = data[i];
+  }
+}
+
+CUB_TEST("LoadDirectBlockedVectorized accepts an explicitly specified data type and items per thread",
+         "[load][block]",
+         CUB_SMALL,
+         types)
+{
+  using type                     = c2h::get<0, TestType>;
+  constexpr int items_per_thread = 4;
+  constexpr int threads_in_block = 64;
+
+  c2h::device_vector<type> d_input(items_per_thread * threads_in_block, thrust::no_init);
+  c2h::gen(C2H_SEED(1), d_input);
+  c2h::device_vector<type> d_output(d_input.size(), thrust::no_init);
+  load_direct_blocked_vectorized_type_first_kernel<items_per_thread>
+    <<<1, threads_in_block>>>(thrust::raw_pointer_cast(d_input.data()), thrust::raw_pointer_cast(d_output.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(d_input == d_output);
+}
+
+// Offset 0 takes the vectorized loads. Offset 1 misaligns the vectors of multiple items, which use the scalar fallback.
+CUB_TEST("LoadDirectBlockedVectorized loads the items of a thread with vectors of VecSize items",
+         "[load][block]",
+         CUB_SMALL,
+         types)
+{
+  using type                     = c2h::get<0, TestType>;
+  constexpr int items_per_thread = 16;
+  constexpr int threads_in_block = 64;
+  constexpr int tile_size        = items_per_thread * threads_in_block;
+
+  const int offset = GENERATE(0, 1);
+  c2h::device_vector<type> d_expected(tile_size, thrust::no_init);
+  c2h::gen(C2H_SEED(1), d_expected);
+  c2h::device_vector<type> d_input(tile_size + offset, thrust::no_init);
+  thrust::copy_n(d_expected.begin(), tile_size, d_input.begin() + offset);
+  const type* input = thrust::raw_pointer_cast(d_input.data()) + offset;
+
+  test_load_direct_blocked_vectorized<0, items_per_thread, threads_in_block>(d_expected, input);
+  test_load_direct_blocked_vectorized<1, items_per_thread, threads_in_block>(d_expected, input);
+  test_load_direct_blocked_vectorized<4, items_per_thread, threads_in_block>(d_expected, input);
+  test_load_direct_blocked_vectorized<16, items_per_thread, threads_in_block>(d_expected, input);
+}
+
+CUB_TEST_CASE("LoadDirectBlockedVectorized converts the items to the destination type", "[load][block]", CUB_SMALL)
+{
+  constexpr int items_per_thread = 4;
+  constexpr int threads_in_block = 64;
+  constexpr int tile_size        = items_per_thread * threads_in_block;
+
+  const int offset = GENERATE(0, 1);
+  c2h::device_vector<int> d_input(tile_size + offset, thrust::no_init);
+  c2h::gen(C2H_SEED(1), d_input);
+  const c2h::device_vector<long long> d_expected(d_input.begin() + offset, d_input.end());
+  const int* input = thrust::raw_pointer_cast(d_input.data()) + offset;
+
+  test_load_direct_blocked_vectorized<0, items_per_thread, threads_in_block>(d_expected, input);
 }
 
 template <int ThreadsInBlock, int VecSize, cub::CacheLoadModifier Modifier, int ItemsPerThread, typename InputT, typename T>
@@ -326,7 +431,7 @@ __global__ void load_direct_striped_vectorized_kernel(const InputT* input, T* ou
   cub::LoadDirectStripedVectorized<ThreadsInBlock, VecSize, Modifier>(static_cast<int>(threadIdx.x), input, data);
   for (int i = 0; i < ItemsPerThread; i++)
   {
-    output[(threadIdx.x + ThreadsInBlock * (i / VecSize)) * VecSize + i % VecSize] = data[i];
+    output[((threadIdx.x + (ThreadsInBlock * (i / VecSize))) * VecSize) + (i % VecSize)] = data[i];
   }
 }
 

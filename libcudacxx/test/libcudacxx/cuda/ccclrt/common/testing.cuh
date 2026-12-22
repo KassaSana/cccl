@@ -20,6 +20,7 @@
 
 #include <exception> // IWYU pragma: keep
 #include <sstream>
+#include <string>
 
 #include "test_macros.h"
 #include "utility.cuh"
@@ -66,10 +67,7 @@ inline int count_driver_stack()
     ::cuda::__driver::__ctxPush(ctx);
     return result;
   }
-  else
-  {
-    return 0;
-  }
+  return 0;
 }
 
 inline void empty_driver_stack()

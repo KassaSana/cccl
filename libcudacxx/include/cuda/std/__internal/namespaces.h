@@ -12,7 +12,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,16 +23,17 @@
 #include <cuda/std/__internal/version.h>
 
 // During the header testing, we want to check if the code is wrapped by the prologue/epilogue
-#if defined(_CCCL_HEADER_TEST)
+#ifdef _CCCL_HEADER_TEST
 #  define _CCCL_PROLOGUE_INCLUDE_CHECK() \
     static_assert(_CCCL_PROLOGUE_INCLUDED(), "missing #include <cuda/std/__cccl/prologue.h>");
 #else // ^^^ defined(_CCCL_HEADER_TEST) ^^^ / vvv !defined(_CCCL_HEADER_TEST) vvv
 #  define _CCCL_PROLOGUE_INCLUDE_CHECK()
 #endif // ^^^ !defined(_CCCL_HEADER_TEST) ^^^
 
-#ifndef _LIBCUDACXX_ABI_NAMESPACE
-#  define _LIBCUDACXX_ABI_NAMESPACE _CCCL_PP_CAT(__, _LIBCUDACXX_CUDA_ABI_VERSION)
-#endif // _LIBCUDACXX_ABI_NAMESPACE
+#define _LIBCUDACXX_ABI_NAMESPACE __4
+#if _LIBCUDACXX_CUDA_ABI_VERSION != 4
+#  error "_LIBCUDACXX_ABI_NAMESPACE does not match _LIBCUDACXX_CUDA_ABI_VERSION"
+#endif // _LIBCUDACXX_CUDA_ABI_VERSION != 4
 
 #define _CCCL_BEGIN_NAMESPACE_NOVERSION(_NS)   \
   _CCCL_PROLOGUE_INCLUDE_CHECK() namespace _NS \
@@ -78,6 +79,8 @@
 #define _CCCL_END_NAMESPACE_CUDA_DEVICE_EXPERIMENTAL   _CCCL_END_NAMESPACE(cuda::device::experimental)
 #define _CCCL_BEGIN_NAMESPACE_CUDA_DRIVER              _CCCL_BEGIN_NAMESPACE(cuda::__driver)
 #define _CCCL_END_NAMESPACE_CUDA_DRIVER                _CCCL_END_NAMESPACE(cuda::__driver)
+#define _CCCL_BEGIN_NAMESPACE_CUDA_COOP                _CCCL_BEGIN_NAMESPACE(cuda::__coop)
+#define _CCCL_END_NAMESPACE_CUDA_COOP                  _CCCL_END_NAMESPACE(cuda::__coop)
 
 // Namespaces related to <simd>
 #define _CCCL_BEGIN_NAMESPACE_CUDA_STD_SIMD _CCCL_BEGIN_NAMESPACE(cuda::std::simd)
@@ -140,7 +143,7 @@
 #  define _LIBCUDACXX_END_HIDDEN_FRIEND_NAMESPACE(_CLASS)
 #endif // !_CCCL_COMPILER(CLANG, >, 16)
 
-#if defined(CCCL_DISABLE_ARCH_DEPENDENT_NAMESPACE)
+#ifdef CCCL_DISABLE_ARCH_DEPENDENT_NAMESPACE
 #  define _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 #  define _CCCL_END_NAMESPACE_ARCH_DEPENDENT
 #else // not defined(CCCL_DISABLE_ARCH_DEPENDENT_NAMESPACE)

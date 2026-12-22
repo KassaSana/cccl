@@ -16,6 +16,7 @@
 #define CUB_STDERR
 
 #include <cub/device/device_reduce.cuh>
+#include <cub/util_debug.cuh>
 
 #include <cuda/buffer>
 #include <cuda/devices>
@@ -24,6 +25,7 @@
 #include <cuda/stream>
 
 #include <cstdio>
+#include <cstdlib>
 
 #include "../../test/test_util.h"
 
@@ -60,7 +62,7 @@ void Initialize(int* h_in, int num_items)
 /**
  * Compute solution
  */
-void Solve(int* h_in, int& h_reference, int num_items)
+void Solve(const int* h_in, int& h_reference, int num_items)
 {
   for (int i = 0; i < num_items; ++i)
   {
