@@ -41,7 +41,7 @@ TEST_HOST_DEVICE_FUNC bool is_about_tanh(T val, T expected)
   return is_about(val, expected);
 }
 
-// f(1) rounded to T. __float128 needs more digits than a double literal can hold
+// __float128 needs more digits than a double literal can hold
 template <typename T>
 TEST_HOST_DEVICE_FUNC constexpr T cosh_one()
 {
@@ -120,7 +120,7 @@ TEST_HOST_DEVICE_FUNC void test_cosh(T val)
 #if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
   else if constexpr (cuda::std::is_same_v<T, __float128>)
   {
-    // 2^-30, small enough that the next term of each series is below the precision of binary128
+    // the x^4 term is below the precision of binary128
     const T x = T(1.0) / T(1ull << 30);
     assert(is_about(cuda::std::cosh(x), T(1.0) + x * x / T(2.0)));
 
@@ -182,11 +182,11 @@ TEST_HOST_DEVICE_FUNC void test_sinh(T val)
 #if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
   else if constexpr (cuda::std::is_same_v<T, __float128>)
   {
-    // the cubic term is out of reach for double
+    // the cubic term is lost in double
     const T x = T(1.0) / T(1ull << 30);
     assert(is_about(cuda::std::sinh(x), x + x * x * x / T(6.0)));
 
-    // tiny values and the sign of zero are preserved
+    // subnormals and the sign of zero are preserved
     const T denorm = cuda::std::numeric_limits<T>::denorm_min();
     assert(eq(cuda::std::sinh(denorm), denorm));
     assert(eq(cuda::std::sinh(-denorm), -denorm));
@@ -269,11 +269,11 @@ TEST_HOST_DEVICE_FUNC void test_tanh(T val)
 #if _LIBCUDACXX_HAS_FLOAT128_HYPERBOLIC()
   else if constexpr (cuda::std::is_same_v<T, __float128>)
   {
-    // the cubic term is out of reach for double
+    // the cubic term is lost in double
     const T x = T(1.0) / T(1ull << 30);
     assert(is_about(cuda::std::tanh(x), x - x * x * x / T(3.0)));
 
-    // tiny values and the sign of zero are preserved
+    // subnormals and the sign of zero are preserved
     const T denorm = cuda::std::numeric_limits<T>::denorm_min();
     assert(eq(cuda::std::tanh(denorm), denorm));
     assert(eq(cuda::std::tanh(-denorm), -denorm));
